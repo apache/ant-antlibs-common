@@ -20,7 +20,7 @@ under the License.
 <project name="cyclonedx-common" xmlns:ivy="antlib:org.apache.ivy.ant">
 
   <!-- version of CycloneDX Antlib to use -->
-  <property name="cyclconedx.antlib.version" value="0.1"/>
+  <property name="cyclconedx.antlib.version" value="0.2"/>
 
   <target name="-check-cyclonedx" depends="setup-properties">
     <condition property="can.use.cyclonedx">
@@ -47,10 +47,15 @@ under the License.
                    conf="default"
                    pathid="cyclonedx.classpath"
                    log="download-only"/>
+    <classloader name="cdx.loader" parentName="antlib.classloader.ivy">
+      <classpath>
+        <path refid="classpath.compile"/>
+        <path refid="cyclonedx.classpath"/>
+      </classpath>
+    </classloader>
     <typedef uri="antlib:org.apache.ant.cyclonedx"
              resource="org/apache/ant/cyclonedx/antlib.xml"
-             classpathref="cyclonedx.classpath"
-             loaderRef="antlib.classloader.cyclonedx"/>
+             loaderRef="cdx.loader"/>
   </target>
 
   <target name="define-common-cyclonedx-references"
@@ -134,6 +139,7 @@ under the License.
         group="org.apache.ant"
         version="${ant.core.version}"
         isExternal="true"
+        compositionAggregate="complete"
         id="ant-launcher">
       <supplier refid="ant-pmc"/>
       <license refid="apache-2"/>
@@ -145,6 +151,7 @@ under the License.
         group="org.apache.ant"
         version="${ant.core.version}"
         isExternal="true"
+        compositionAggregate="complete"
         id="ant">
       <supplier refid="ant-pmc"/>
       <license refid="apache-2"/>
