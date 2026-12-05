@@ -530,7 +530,9 @@
     <xslt style="${common.basedir}/stylesheets/changes2whatsnew.xsl" in="changes.xml"
       out="${dest.dir}/WHATSNEW"/>
     <xslt style="${common.basedir}/stylesheets/changes2readmehtml.xsl" in="changes.xml"
-      out="${dest.dir}/README.html"/>
+      out="${dest.dir}/README.html">
+      <param name="repourl" expression="${github.url}"/>
+    </xslt>
   </target>
 
   <target name="create-readable-documents"

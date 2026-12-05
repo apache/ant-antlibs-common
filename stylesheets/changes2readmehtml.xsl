@@ -18,6 +18,7 @@
 <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
                 version="1.0">
 
+  <xsl:param name="repourl"/>
   <xsl:output method="html" indent="yes"/>
 
   <xsl:template match="/document/release[1]">
@@ -54,6 +55,12 @@
         <a>
           <xsl:attribute name="href">https://issues.apache.org/bugzilla/show_bug.cgi?id=<xsl:value-of select="@issue"/></xsl:attribute>
           <xsl:text>BugZilla Issue </xsl:text><xsl:value-of select="@issue"/><xsl:text></xsl:text>
+        </a>
+      </xsl:if>
+      <xsl:if test="@githubPr and not(@githubPr='')">
+        <a>
+          <xsl:attribute name="href"><xsl:value-of select="$repourl"/>/pull/<xsl:value-of select="@githubPr"/></xsl:attribute>
+          <xsl:text>PR #</xsl:text><xsl:value-of select="@githubPr"/><xsl:text></xsl:text>
         </a>
       </xsl:if>
     </li>

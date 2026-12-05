@@ -59,6 +59,11 @@
         BugZilla Issue </xsl:text><xsl:value-of select="@issue"/><xsl:text>
       </xsl:text>
     </xsl:if>
+    <xsl:if test="@githubPr and not(@githubPr='')">
+      <xsl:text>
+        PR #</xsl:text><xsl:value-of select="@githubPr"/><xsl:text>
+      </xsl:text>
+    </xsl:if>
     <xsl:text>
 </xsl:text>
   </xsl:template>
