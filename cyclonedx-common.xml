@@ -22,7 +22,9 @@ under the License.
   <!-- version of CycloneDX Antlib to use -->
   <property name="cyclconedx.antlib.version" value="0.2"/>
 
-  <target name="-check-cyclonedx" depends="setup-properties">
+  <target name="-check-cyclonedx"
+          depends="setup-properties"
+          description="Checks whether CycloneDX Antlib can be used with Ivy">
     <condition property="can.use.cyclonedx">
       <and>
         <isset property="with.ivy"/>
@@ -39,7 +41,8 @@ under the License.
 
   <target name="fetch-cyclonedx"
           depends="-check-cyclonedx,resolve"
-          if="can.use.cyclonedx">
+          if="can.use.cyclonedx"
+          description="Loads and typedefs the CycloneDX Antlib">
     <ivy:cachepath organisation="org.apache.ant"
                    module="ant-cyclonedx"
                    revision="${cyclconedx.antlib.version}"
@@ -61,8 +64,8 @@ under the License.
   <target name="define-common-cyclonedx-references"
           depends="fetch-cyclonedx"
           if="can.use.cyclonedx"
+          description="Defines cdx: types common to all Antlibs"
           xmlns:cdx="antlib:org.apache.ant.cyclonedx">
-    <!-- common definitions for SBOMs -->
     <cdx:organization
         name="Apache Ant Project Management Committee"
         id="ant-pmc">
@@ -131,9 +134,10 @@ under the License.
   </target>
 
   <target name="define-core-ant-components"
+          depends="define-common-cyclonedx-references"
           if="add.ant.core.component"
-          xmlns:cdx="antlib:org.apache.ant.cyclonedx"
-          depends="define-common-cyclonedx-references">
+          description="defines cdx: components for Ant itself"
+          xmlns:cdx="antlib:org.apache.ant.cyclonedx">
     <cdx:component
         name="ant-launcher"
         group="org.apache.ant"
@@ -159,6 +163,204 @@ under the License.
       <externalReferenceSet refid="ant-ext-refs"/>
       <dependency componentRef="ant-launcher"/>
     </cdx:component>
+  </target>
+
+  <target name="define-common-componentbom"
+          depends="define-cyclonedx-components"
+          if="can.use.cyclonedx"
+          description="defines a componentbom macrodef with settings common to all Antlibs">
+    <macrodef name="common-componentbom">
+      <attribute name="ivyModuleConf"
+                 default="default,provided"
+                 description="used as conf attribute for ivyModule"/>
+      <attribute name="ivyModuleExternalConf"
+                 default="provided"
+                 description="used as externalconf attribute for ivyModule"/>
+      <attribute name="ivyModuleOptionalConf"
+                 default=""
+                 description="used as optionalconf attribute for ivyModule"/>
+      <element name="ivyTemplateComponents"
+               implicit="true" optional="true"
+               description="templateComponent for ivyModule - Ant itself is added already"/>
+      <sequential>
+        <uptodate property="antlib-sbom-ok"
+                  targetfile="${build.lib}/${artifact.stub}.cdx.json">
+          <srcresources>
+            <file file="${jarname}"/>
+            <file file="ivy.xml"/>
+            <file file="cyclonedx.xml"/>
+          </srcresources>
+        </uptodate>
+        <cdx:componentbom
+            bomName="${artifact.stub}.cdx"
+            outputdirectory="${build.lib}"
+            format="all"
+            useComponentSupplier="true"
+            useComponentManufacturer="true"
+            unless:set="antlib-sbom-ok"
+            xmlns:unless="ant:unless"
+            xmlns:cdx="antlib:org.apache.ant.cyclonedx">
+          <component
+              description="${antlib.description}"
+              publisher="The Apache Software Foundation"
+              supplierIsManufacturer="true"
+              compositionAggregate="complete">
+            <cdx:ivyModule
+                conf="@{ivyModuleConf}"
+                externalConf="@{ivyModuleExternalConf}"
+                optionalConf="@{ivyModuleOptionalConf}">
+              <templateComponent refid="ant"/>
+              <templateComponent refid="ant-launcher"/>
+              <ivyTemplateComponents/>
+            </cdx:ivyModule>
+            <file file="${jarname}"/>
+            <supplier refid="ant-pmc"/>
+            <license refid="apache-2"/>
+            <externalReferenceSet refid="ant-common-refs"/>
+            <externalReferenceSet refid="antlibs-common-ext-refs"/>
+            <externalReferenceSet refid="antlib-ext-refs"/>
+          </component>
+          <license refid="apache-2"/>
+        </cdx:componentbom>
+      </sequential>
+    </macrodef>
+  </target>
+
+  <target name="after-dist"
+          depends="define-cyclonedx-components"
+          if="can.use.cyclonedx"
+          description="defines create-tarball-boms used to create SBOMs for tarballs/zips">
+    <macrodef name="create-tarball-bom">
+      <attribute name="distdir"/>
+      <attribute name="distbase"/>
+      <attribute name="subdir"/>
+      <attribute name="binsrc"/>
+      <attribute name="binarysource"/>
+      <attribute name="ext"/>
+      <element name="moreComponentChildren" implicit="true" optional="true"/>
+      <sequential>
+        <cdx:archivebom
+            outputdirectory="@{distbase}"
+            archiveVersion="${artifact.version}"
+            bomName="${dist.name}-@{binsrc}.@{ext}.cdx"
+            purl="https://archive.apache.org/dist/ant/antlibs/${ant.project.name}/@{subdir}/${dist.name}-@{binsrc}.@{ext}"
+            archiveLocation="@{distbase}/${dist.name}-@{binsrc}.@{ext}"
+            description="${antlib.description} @{binarysource}"
+            publisher="The Apache Software Foundation"
+            xmlns:cdx="antlib:org.apache.ant.cyclonedx">
+          <additionalComponentChildren>
+            <supplier refid="ant-pmc"/>
+            <license refid="apache-2"/>
+            <externalReferenceSet refid="ant-common-refs"/>
+            <externalReferenceSet refid="antlibs-common-ext-refs"/>
+            <externalReferenceSet refid="antlib-ext-refs"/>
+            <moreComponentChildren/>
+          </additionalComponentChildren>
+          <archiveContent>
+            <fileset dir="@{distdir}/..">
+              <include name="${dist.name}/**"/>
+            </fileset>
+          </archiveContent>
+          <additionalBomContent>
+            <license refid="apache-2"/>
+          </additionalBomContent>
+        </cdx:archivebom>
+      </sequential>
+    </macrodef>
+    <macrodef name="create-tarball-boms">
+      <attribute name="distdir"
+                 description="temporary directory containing contents of archives"/>
+      <attribute name="distbase"
+                 description="parent directory of distribution"/>
+      <attribute name="subdir"
+                 description="sub directory of distbase of archives to creae SBOMs for"/>
+      <attribute name="binsrc"
+                 description="archive name suffix"/>
+      <attribute name="binarysource"
+                 description="description suffix"/>
+      <element name="componentChildren"
+               implicit="true" optional="true"
+               description="optional additional nested elements of SBOM's main component"/>
+      <sequential>
+        <create-tarball-bom
+            distdir="@{distdir}"
+            distbase="@{distbase}"
+            subdir="@{subdir}"
+            binsrc="@{binsrc}"
+            binarysource="@{binarysource}"
+            ext="tar.gz">
+          <componentChildren/>
+        </create-tarball-bom>
+        <create-tarball-bom
+            distdir="@{distdir}"
+            distbase="@{distbase}"
+            subdir="@{subdir}"
+            binsrc="@{binsrc}"
+            binarysource="@{binarysource}"
+            ext="tar.bz2">
+          <componentChildren/>
+        </create-tarball-bom>
+        <create-tarball-bom
+            distdir="@{distdir}"
+            distbase="@{distbase}"
+            subdir="@{subdir}"
+            binsrc="@{binsrc}"
+            binarysource="@{binarysource}"
+            ext="zip">
+          <componentChildren/>
+        </create-tarball-bom>
+      </sequential>
+    </macrodef>
+  </target>
+
+  <target name="src-sboms"
+          depends="after-dist"
+          if="can.use.cyclonedx"
+          description="creates SBOMs for source tarballs/zips">
+    <create-tarball-boms
+        distdir="${src.dist.dir}"
+        distbase="${dist.base}"
+        subdir="source"
+        binsrc="src"
+        binarysource="Source Distribution"/>
+  </target>
+
+  <target name="bin-sboms" depends="after-dist"
+          xmlns:cdx="antlib:org.apache.ant.cyclonedx"
+          if="can.use.cyclonedx"
+          description="creates SBOMs for binary tarballs/zips">
+    <create-tarball-boms
+        distdir="${bin.dist.dir}"
+        distbase="${dist.base}"
+        subdir="binaries"
+        binsrc="bin"
+        binarysource="Binary Distribution">
+      <component>
+        <cdx:sbomLink createBomExternalReference="false">
+          <file file="${bin.dist.dir}/${artifact.stub}.cdx.json"/>
+        </cdx:sbomLink>
+        <file file="${bin.dist.dir}/${artifact.stub}.jar"/>
+      </component>
+    </create-tarball-boms>
+  </target>
+
+  <target name="fat-bin-sboms" depends="after-dist"
+          if="can.use.cyclonedx"
+          xmlns:cdx="antlib:org.apache.ant.cyclonedx"
+          description="creates SBOMs for binary tarballs/zips including dependencies">
+    <create-tarball-boms
+        distdir="${bin.dist.dir}"
+        distbase="${dist.base}"
+        subdir="binaries"
+        binsrc="bin-withdeps"
+        binarysource="Binary Distribution Including Dependencies">
+      <component>
+        <cdx:sbomLink createBomExternalReference="false">
+          <file file="${bin.dist.dir}/${artifact.stub}.cdx.json"/>
+        </cdx:sbomLink>
+        <file file="${bin.dist.dir}/${artifact.stub}.jar"/>
+      </component>
+    </create-tarball-boms>
   </target>
 
 </project>
