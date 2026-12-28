@@ -251,6 +251,8 @@
       </referenceset>
       <propertyset>
         <propertyref name="antlib.location"/>
+        <!-- set by Gump -->
+        <propertyref name="build.sysclasspath"/>
       </propertyset>
     </au:antunit>
   </target>
